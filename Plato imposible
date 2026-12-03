@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>&lt;?&gt; ACCESO RESTRINGIDO</title>
+  <style>
+    :root {
+      --bg-color: #030503;
+      --green-main: #00ff41;
+      --green-dim: #008f11;
+      --green-glow: rgba(0, 255, 65, 0.35);
+      --saw-red: #d90429;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--green-main);
+      font-family: 'Courier New', Courier, monospace;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Efecto CRT Scanlines (monitor antiguo estilo Riddler) */
+    body::before {
+      content: "";
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: linear-gradient(
+        rgba(18, 16, 16, 0) 50%, 
+        rgba(0, 0, 0, 0.45) 50%
+      );
+      background-size: 100% 4px;
+      z-index: 100;
+      pointer-events: none;
+    }
+
+    /* Viñeta oscura en los bordes */
+    body::after {
+      content: "";
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: radial-gradient(circle, transparent 55%, rgba(0, 0, 0, 0.85) 100%);
+      z-index: 99;
+      pointer-events: none;
+    }
+
+    .terminal-container {
+      width: 100%;
+      max-width: 460px;
+      border: 1px solid var(--green-dim);
+      background: rgba(0, 12, 2, 0.9);
+      padding: 24px 20px;
+      box-shadow: 0 0 25px rgba(0, 255, 65, 0.12), inset 0 0 15px rgba(0, 255, 65, 0.08);
+      position: relative;
+      z-index: 10;
+    }
+
+    .riddler-header {
+      text-align: center;
+      margin-bottom: 22px;
+      border-bottom: 1px dashed var(--green-dim);
+      padding-bottom: 16px;
+    }
+
+    .riddler-symbol {
+      font-size: 2.6rem;
+      font-weight: bold;
+      letter-spacing: 4px;
+      text-shadow: 0 0 12px var(--green-glow);
+      animation: pulseGlow 2.5s infinite alternate;
+    }
+
+    .boot-text {
+      font-size: 0.82rem;
+      line-height: 1.5;
+      color: var(--green-main);
+      margin-top: 12px;
+      text-align: left;
+      min-height: 56px;
+    }
+
+    .cursor {
+      display: inline-block;
+      width: 8px;
+      height: 14px;
+      background-color: var(--green-main);
+      animation: blink 0.9s infinite;
+      vertical-align: middle;
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.78rem;
+      letter-spacing: 1px;
+      margin-bottom: 6px;
+      color: var(--green-main);
+      text-transform: uppercase;
+    }
+
+    label::before {
+      content: ">> ";
+      color: var(--green-dim);
+    }
+
+    input, select {
+      width: 100%;
+      background-color: #010801;
+      border: 1px solid var(--green-dim);
+      color: var(--green-main);
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 1rem;
+      padding: 11px 12px;
+      outline: none;
+      border-radius: 0;
+      color-scheme: dark;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    input::placeholder {
+      color: #005c0b;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--green-main);
+      box-shadow: 0 0 10px var(--green-glow);
+    }
+
+    .btn-submit {
+      width: 100%;
+      margin-top: 10px;
+      padding: 14px;
+      background-color: transparent;
+      border: 1px solid var(--green-main);
+      color: var(--green-main);
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 1rem;
+      font-weight: bold;
+      letter-spacing: 2px;
+      cursor: pointer;
+      text-transform: uppercase;
+      transition: all 0.2s ease;
+    }
+
+    .btn-submit:hover, .btn-submit:active {
+      background-color: var(--green-main);
+      color: #000;
+      box-shadow: 0 0 18px var(--green-glow);
+    }
+
+    /* Pantalla de carga / descifrado */
+    .decrypt-screen {
+      display: none;
+      text-align: center;
+      padding: 40px 10px;
+    }
+
+    .decrypt-log {
+      font-size: 0.9rem;
+      line-height: 1.8;
+      text-align: left;
+    }
+
+    /* Pantalla de Vídeo estilo cinta SAW */
+    .video-screen {
+      display: none;
+    }
+
+    .saw-frame {
+      border: 2px solid #3a3a3a;
+      background: #000;
+      padding: 10px;
+      box-shadow: 0 0 30px rgba(0, 0, 0, 0.95);
+    }
+
+    .vhs-hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.75rem;
+      color: #b5b5b5;
+      margin-bottom: 8px;
+      letter-spacing: 1px;
+    }
+
+    .rec-indicator {
+      color: var(--saw-red);
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .rec-dot {
+      width: 9px;
+      height: 9px;
+      background-color: var(--saw-red);
+      border-radius: 50%;
+      animation: blink 1s infinite;
+    }
+
+    video {
+      width: 100%;
+      max-height: 68vh;
+      background: #000;
+      display: block;
+      filter: contrast(1.08) saturate(0.85);
+    }
+
+    .video-footer {
+      margin-top: 12px;
+      font-size: 0.78rem;
+      color: #888;
+      text-align: center;
+      line-height: 1.4;
+    }
+
+    .btn-reset {
+      margin-top: 14px;
+      width: 100%;
+      padding: 10px;
+      background: transparent;
+      border: 1px solid #444;
+      color: #888;
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+
+    @keyframes pulseGlow {
+      from { text-shadow: 0 0 6px var(--green-dim); }
+      to { text-shadow: 0 0 18px var(--green-main); }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="terminal-container">
+    
+    <!-- PANTALLA 1: FORMULARIO EL ACERTIJO -->
+    <div id="formScreen">
+      <div class="riddler-header">
+        <div class="riddler-symbol">&lt;?&gt;</div>
+        <div class="boot-text" id="bootText"></div>
+      </div>
+
+      <form id="riddleForm">
+        <div class="form-group">
+          <label for="iniciales">Iniciales del sujeto</label>
+          <input type="text" id="iniciales" placeholder="EJ: M.R." required autocomplete="off">
+        </div>
+
+        <div class="form-group">
+          <label for="fecha">Fecha de nacimiento</label>
+          <input type="date" id="fecha" required>
+        </div>
+
+        <div class="form-group">
+          <label for="lugar">Lugar de nacimiento</label>
+          <input type="text" id="lugar" placeholder="CIUDAD" required autocomplete="off">
+        </div>
+
+        <div class="form-group">
+          <label for="signo">Signo zodiacal</label>
+          <select id="signo" required>
+            <option value="" disabled selected>-- SELECCIONAR --</option>
+            <option value="aries">ARIES</option>
+            <option value="tauro">TAURO</option>
+            <option value="geminis">GÉMINIS</option>
+            <option value="cancer">CÁNCER</option>
+            <option value="leo">LEO</option>
+            <option value="virgo">VIRGO</option>
+            <option value="libra">LIBRA</option>
+            <option value="escorpio">ESCORPIO</option>
+            <option value="sagitario">SAGITARIO</option>
+            <option value="capricornio">CAPRICORNIO</option>
+            <option value="acuario">ACUARIO</option>
+            <option value="piscis">PISCIS</option>
+          </select>
+        </div>
+
+        <button type="submit" class="btn-submit">[ DESCIFRAR INSTRUCCIONES ]</button>
+      </form>
+    </div>
+
+    <!-- PANTALLA 2: TRANSICIÓN DE DESCIFRADO -->
+    <div id="decryptScreen" class="decrypt-screen">
+      <div class="decrypt-log" id="decryptLog"></div>
+    </div>
+
+    <!-- PANTALLA 3: REPRODUCTOR DE VÍDEO ESTILO SAW -->
+    <div id="videoScreen" class="video-screen">
+      <div class="saw-frame">
+        <div class="vhs-hud">
+          <span class="rec-indicator"><span class="rec-dot"></span> REC</span>
+          <span id="tapeLabel">TAPE_00 // ARCHIVO</span>
+        </div>
+        <video id="instructionVideo" controls playsinline>
+          Tu navegador no soporta la reproducción de vídeo.
+        </video>
+      </div>
+      <div class="video-footer">
+        ESCUCHA CON ATENCIÓN. NO HAY SEGUNDA OPORTUNIDAD.
+      </div>
+      <button type="button" class="btn-reset" onclick="resetTerminal()">[ REINICIAR TERMINAL ]</button>
+    </div>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURACIÓN DEL OBJETIVO (Puedes editar esto antes de subirlo)
+    // =========================================================================
+    const FECHA_OBJETIVO = "2004-03-10"; // 10 de marzo de 2004
+    const CIUDADES_VALIDAS = ["barcelona", "bcn"];
+    const SIGNO_OBJETIVO = "piscis";
+    
+    // OPCIONAL: Si quieres exigir también sus iniciales exactas, escríbelas aquí
+    // sin puntos ni espacios (ej: "JP"). Si lo dejas en "", validará con fecha, ciudad y signo.
+    const INICIALES_OBJETIVO = ""; 
+
+    // Nombres de tus archivos de vídeo en la misma carpeta que este index.html
+    const VIDEO_ELEGIDO = "video_elegido.mp4";
+    const VIDEO_SENUELO_AGUA_TIERRA = "video_senuelo_1.mp4";
+    const VIDEO_SENUELO_FUEGO_AIRE = "video_senuelo_2.mp4";
+    // =========================================================================
+
+    // Animación de escritura inicial estilo terminal
+    const introLines = [
+      "> CONEXIÓN SEGURA ESTABLECIDA...",
+      "> ESTE PLATO SOLO PERTENECE A UNA PERSONA.",
+      "> DEMUESTRA QUIÉN ERES PARA OBTENER LA FÓRMULA:"
+    ];
+
+    const bootElement = document.getElementById("bootText");
+    let lineIdx = 0;
+    let charIdx = 0;
+
+    function typeBootText() {
+      if (lineIdx < introLines.length) {
+        if (charIdx < introLines[lineIdx].length) {
+          bootElement.innerHTML += introLines[lineIdx].charAt(charIdx);
+          charIdx++;
+          setTimeout(typeBootText, 24);
+        } else {
+          bootElement.innerHTML += "<br>";
+          lineIdx++;
+          charIdx = 0;
+          setTimeout(typeBootText, 220);
+        }
+      } else {
+        bootElement.innerHTML += '<span class="cursor"></span>';
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", typeBootText);
+
+    // Normalizador de texto (quita tildes, mayúsculas, puntos y espacios extra)
+    function normalizarTexto(texto) {
+      return texto
+        .trim()
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
+    }
+
+    function normalizarIniciales(texto) {
+      return normalizarTexto(texto).replace(/[^a-z]/g, "");
+    }
+
+    // Procesamiento del formulario
+    document.getElementById("riddleForm").addEventListener("submit", function(e) {
+      e.preventDefault();
+
+      const inicialesInput = normalizarIniciales(document.getElementById("iniciales").value);
+      const fechaInput = document.getElementById("fecha").value;
+      const lugarInput = normalizarTexto(document.getElementById("lugar").value);
+      const signoInput = document.getElementById("signo").value;
+
+      // Comprobación de identidad
+      const coincideFecha = (fechaInput === FECHA_OBJETIVO);
+      const coincideLugar = CIUDADES_VALIDAS.some(ciudad => lugarInput.includes(ciudad));
+      const coincideSigno = (signoInput === SIGNO_OBJETIVO);
+      const coincideIniciales = (INICIALES_OBJETIVO === "") || 
+                                (inicialesInput === normalizarIniciales(INICIALES_OBJETIVO));
+
+      const esElElegido = coincideFecha && coincideLugar && coincideSigno && coincideIniciales;
+
+      // Selección de vídeo según resultado
+      let videoSeleccionado = VIDEO_SENUELO_FUEGO_AIRE;
+      let etiquetaCinta = "TAPE_02 // PROTOCOLO_ALTERNO";
+
+      if (esElElegido) {
+        videoSeleccionado = VIDEO_ELEGIDO;
+        etiquetaCinta = "TAPE_01 // SUJETO_VERIFICADO";
+      } else {
+        const signosAguaTierra = ["cancer", "escorpio", "piscis", "tauro", "virgo", "capricornio"];
+        if (signosAguaTierra.includes(signoInput)) {
+          videoSeleccionado = VIDEO_SENUELO_AGUA_TIERRA;
+          etiquetaCinta = "TAPE_03 // PROTOCOLO_ALTERNO";
+        }
+      }
+
+      // Mostrar transición de descifrado
+      document.getElementById("formScreen").style.display = "none";
+      const decryptScreen = document.getElementById("decryptScreen");
+      const decryptLog = document.getElementById("decryptLog");
+      decryptScreen.style.display = "block";
+
+      decryptLog.innerHTML = "> ANALIZANDO COORDENADAS TEMPORALES...<br>";
+
+      setTimeout(() => {
+        decryptLog.innerHTML += "> CRUZANDO MATRIZ DE ORIGEN...<br>";
+      }, 650);
+
+      setTimeout(() => {
+        decryptLog.innerHTML += "> EXTRACCIÓN DE CINTA COMPLETADA.<br><span class='cursor'></span>";
+      }, 1300);
+
+      setTimeout(() => {
+        decryptScreen.style.display = "none";
+        document.getElementById("videoScreen").style.display = "block";
+        document.getElementById("tapeLabel").textContent = etiquetaCinta;
+
+        const videoEl = document.getElementById("instructionVideo");
+        videoEl.src = videoSeleccionado;
+        videoEl.load();
+        videoEl.play().catch(() => {
+          // Algunos móviles bloquean autoplay con sonido si no hay toque directo;
+          // el usuario solo tendrá que pulsar play en el reproductor.
+        });
+      }, 2100);
+    });
+
+    function resetTerminal() {
+      const videoEl = document.getElementById("instructionVideo");
+      videoEl.pause();
+      videoEl.src = "";
+      document.getElementById("riddleForm").reset();
+      document.getElementById("videoScreen").style.display = "none";
+      document.getElementById("formScreen").style.display = "block";
+    }
+  </script>
+</body>
+</html>
